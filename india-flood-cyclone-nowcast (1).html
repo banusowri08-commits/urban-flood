@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>India Flood &amp; Cyclone Nowcasting</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root{
+    --bg: #060b14;
+    --panel: #0d1626;
+    --panel-2: #101d33;
+    --line: #1c2c47;
+    --text: #dce6f5;
+    --muted: #7f93b3;
+    --cyan: #2dd9c8;
+    --cyan-dim: #17594f;
+    --amber: #f5b942;
+    --red: #ff5d5d;
+    --green: #3ddc97;
+    --violet: #a78bfa;
+    --font-display: 'Space Grotesk', 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+    --font-body: 'Inter', 'Segoe UI', sans-serif;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--font-body);}
+  body{
+    background-image:
+      radial-gradient(ellipse at top left, rgba(45,217,200,0.06), transparent 45%),
+      radial-gradient(ellipse at bottom right, rgba(255,93,93,0.05), transparent 40%);
+  }
+  .wrap{max-width:1360px;margin:0 auto;padding:22px 26px 60px;}
+  a{color:var(--cyan);}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:14px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand .mark{
+    width:42px;height:42px;border-radius:10px;
+    background:linear-gradient(145deg, var(--cyan-dim), #0a3a33);
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(45,217,200,0.4);
+  }
+  .mark svg{width:24px;height:24px;}
+  .brand h1{font-family:var(--font-display);font-size:19px;font-weight:600;margin:0;letter-spacing:0.2px;}
+  .brand .sub{font-size:11.5px;color:var(--muted);font-family:var(--font-mono);letter-spacing:0.5px;text-transform:uppercase;margin-top:2px;}
+
+  .headright{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;}
+  .clock{font-family:var(--font-mono);font-size:13px;color:var(--muted);text-align:right;line-height:1.4;}
+  .clock b{color:var(--text);}
+  .status-pill{
+    font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:0.5px;
+    padding:8px 14px;border-radius:20px;display:flex;align-items:center;gap:8px;
+    border:1px solid; transition:all .4s ease;
+  }
+  .status-pill .dot{width:8px;height:8px;border-radius:50%;box-shadow:0 0 8px currentColor;}
+  .st-normal{color:var(--green);border-color:rgba(61,220,151,0.4);background:rgba(61,220,151,0.08);}
+  .st-watch{color:var(--amber);border-color:rgba(245,185,66,0.4);background:rgba(245,185,66,0.08);}
+  .st-alert{color:var(--red);border-color:rgba(255,93,93,0.45);background:rgba(255,93,93,0.1);}
+
+  /* ---------- LOCATION BAR ---------- */
+  .locbar{
+    display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+    background:linear-gradient(180deg, var(--panel), var(--panel-2) 130%);
+    border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:16px;
+  }
+  .locbar label{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;}
+  select, input[type=text]{
+    background:#0a1424;border:1px solid var(--line);color:var(--text);border-radius:8px;
+    padding:8px 10px;font-family:var(--font-body);font-size:12.5px;outline:none;
+  }
+  select:focus, input[type=text]:focus{border-color:rgba(45,217,200,0.5);}
+  .locgroup{display:flex;flex-direction:column;gap:3px;}
+  .searchrow{display:flex;gap:6px;}
+  .searchrow input{width:200px;}
+  button.smallbtn{
+    font-family:var(--font-mono);font-size:11px;font-weight:700;
+    background:rgba(45,217,200,0.14);color:var(--cyan);border:1px solid rgba(45,217,200,0.4);
+    padding:8px 12px;border-radius:8px;cursor:pointer;
+  }
+  button.smallbtn:hover{background:rgba(45,217,200,0.22);}
+  .searchresults{position:relative;}
+  .searchdrop{
+    position:absolute;top:100%;left:0;margin-top:4px;background:#0a1424;border:1px solid var(--line);
+    border-radius:8px;min-width:240px;max-height:220px;overflow-y:auto;z-index:20;display:none;
+  }
+  .searchdrop.show{display:block;}
+  .searchdrop div{padding:8px 10px;font-size:12px;cursor:pointer;border-bottom:1px solid var(--line);}
+  .searchdrop div:hover{background:rgba(45,217,200,0.1);}
+  .modetoggle{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-left:auto;}
+  .modetoggle button{
+    font-family:var(--font-mono);font-size:11px;font-weight:700;padding:8px 12px;
+    background:#0a1424;color:var(--muted);border:none;cursor:pointer;
+  }
+  .modetoggle button.active{background:rgba(45,217,200,0.18);color:var(--cyan);}
+  .fetchstate{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);}
+  .fetchstate.err{color:var(--red);}
+  .fetchstate.ok{color:var(--green);}
+
+  .grid{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px;margin-bottom:16px;}
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+  @media(max-width:1000px){.grid,.grid2,.grid3{grid-template-columns:1fr;}}
+
+  .card{
+    background:linear-gradient(180deg, var(--panel), var(--panel-2) 130%);
+    border:1px solid var(--line);border-radius:14px;padding:16px 18px 18px;
+    position:relative;
+  }
+  .card h2{
+    font-family:var(--font-display);font-size:13px;font-weight:600;margin:0 0 3px;
+    display:flex;align-items:center;gap:8px;letter-spacing:0.2px;
+  }
+  .card h2 .tag{
+    font-family:var(--font-mono);font-size:9.5px;color:var(--muted);
+    border:1px solid var(--line);padding:2px 6px;border-radius:5px;letter-spacing:0.5px;
+  }
+  .card .desc{font-size:11px;color:var(--muted);margin-bottom:12px;}
+
+  .rain-readout{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;}
+  .rain-readout .num{font-family:var(--font-mono);font-size:30px;font-weight:700;color:var(--cyan);}
+  .rain-readout .unit{font-size:12px;color:var(--muted);}
+  canvas#rainChart{width:100%;height:130px;display:block;}
+  .legend{display:flex;gap:16px;font-size:10.5px;color:var(--muted);margin-top:8px;font-family:var(--font-mono);}
+  .legend span{display:flex;align-items:center;gap:5px;}
+  .legend i{width:10px;height:3px;display:inline-block;border-radius:2px;}
+
+  .coupling-body{display:flex;gap:14px;align-items:center;justify-content:center;padding-top:4px;}
+  .flow-col{display:flex;flex-direction:column;align-items:center;gap:6px;width:80px;}
+  .flow-label{font-size:9.5px;color:var(--muted);font-family:var(--font-mono);text-align:center;letter-spacing:.3px;}
+  .flow-val{font-family:var(--font-mono);font-size:14px;font-weight:700;}
+  .arrow-in{color:var(--cyan);}
+  .arrow-out{color:var(--amber);}
+  .tank-wrap{width:74px;height:150px;border:2px solid var(--line);border-radius:10px;position:relative;overflow:hidden;background:#060c17;}
+  .tank-fill{
+    position:absolute;bottom:0;left:0;right:0;
+    background:linear-gradient(180deg, rgba(45,217,200,0.85), rgba(45,217,200,0.35));
+    transition:height 0.6s ease, background 0.6s ease;
+    height:22%;
+  }
+  .tank-fill.watch{background:linear-gradient(180deg, rgba(245,185,66,0.9), rgba(245,185,66,0.35));}
+  .tank-fill.alert{background:linear-gradient(180deg, rgba(255,93,93,0.95), rgba(255,93,93,0.4));}
+  .tank-marks{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:6px 0;}
+  .tank-marks div{border-top:1px dashed rgba(255,255,255,0.08);width:100%;}
+  .coupling-caption{text-align:center;font-size:10px;color:var(--muted);margin-top:10px;font-family:var(--font-mono);}
+  .coupling-caption b{color:var(--text);}
+  .tierselect{display:flex;justify-content:center;gap:6px;margin-top:10px;}
+  .tierselect button{
+    font-family:var(--font-mono);font-size:9.5px;padding:4px 8px;border-radius:6px;
+    background:#0a1424;border:1px solid var(--line);color:var(--muted);cursor:pointer;
+  }
+  .tierselect button.active{color:var(--amber);border-color:rgba(245,185,66,0.5);background:rgba(245,185,66,0.08);}
+
+  .ml-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .risk-ring{width:88px;height:88px;position:relative;flex-shrink:0;}
+  .risk-ring svg{transform:rotate(-90deg);}
+  .risk-ring .center{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;
+  }
+  .risk-ring .pct{font-family:var(--font-mono);font-weight:700;font-size:19px;}
+  .risk-ring .lbl{font-size:8.5px;color:var(--muted);letter-spacing:.5px;}
+  .ml-meta{font-size:11px;color:var(--muted);line-height:1.9;font-family:var(--font-mono);}
+  .ml-meta b{color:var(--text);font-weight:600;}
+  .confbar{height:5px;background:#0a1424;border-radius:3px;overflow:hidden;margin-top:2px;width:100%;}
+  .confbar i{display:block;height:100%;background:var(--cyan);border-radius:3px;transition:width .6s ease;}
+
+  .zonemap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .zone{
+    border:1px solid var(--line);border-radius:10px;padding:10px 8px;text-align:center;
+    background:#0a1424;transition:all .5s ease;cursor:default;
+  }
+  .zone .zname{font-family:var(--font-mono);font-size:11px;font-weight:700;letter-spacing:.5px;}
+  .zone .zlevel{font-size:9px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.4px;}
+  .zone .zrain{font-size:9px;color:var(--muted);margin-top:2px;font-family:var(--font-mono);}
+  .zone.zn-normal{border-color:rgba(61,220,151,0.25);}
+  .zone.zn-watch{border-color:rgba(245,185,66,0.5);background:rgba(245,185,66,0.06);}
+  .zone.zn-alert{border-color:rgba(255,93,93,0.6);background:rgba(255,93,93,0.09);box-shadow:0 0 14px rgba(255,93,93,0.15);}
+  .zone .zdot{width:7px;height:7px;border-radius:50%;margin:6px auto 0;}
+  .zn-normal .zdot{background:var(--green);}
+  .zn-watch .zdot{background:var(--amber);}
+  .zn-alert .zdot{background:var(--red);box-shadow:0 0 8px var(--red);}
+
+  .cyc-card .desc a{color:var(--muted);text-decoration:underline;}
+  .cyc-status{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .cyc-badge{
+    font-family:var(--font-mono);font-size:11px;font-weight:700;padding:6px 12px;border-radius:20px;
+    border:1px solid var(--line);color:var(--muted);
+  }
+  .cyc-badge.low{color:var(--green);border-color:rgba(61,220,151,0.4);}
+  .cyc-badge.mid{color:var(--amber);border-color:rgba(245,185,66,0.4);}
+  .cyc-badge.high{color:var(--red);border-color:rgba(255,93,93,0.45);}
+  .cyc-list{display:flex;flex-direction:column;gap:8px;max-height:170px;overflow-y:auto;}
+  .cyc-item{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#0a1424;font-size:11.5px;}
+  .cyc-item b{color:var(--violet);}
+  .cyc-empty{font-size:11.5px;color:var(--muted);font-family:var(--font-mono);padding:8px 0;}
+
+  .sensor-list{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;padding-right:4px;}
+  .sensor-row{
+    display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);
+    border-radius:8px;background:#0a1424;font-size:11.5px;
+  }
+  .sensor-row .sname{font-family:var(--font-mono);width:120px;color:var(--text);flex-shrink:0;font-size:10.5px;}
+  .sensor-row .sbar{flex:1;height:6px;background:#0d1a2e;border-radius:3px;overflow:hidden;}
+  .sensor-row .sbar i{display:block;height:100%;border-radius:3px;transition:width .6s ease, background .6s ease;}
+  .sensor-row .sval{font-family:var(--font-mono);width:56px;text-align:right;color:var(--muted);font-size:10.5px;flex-shrink:0;}
+
+  .alert-feed{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow-y:auto;padding-right:4px;}
+  .alert-item{
+    display:flex;gap:10px;padding:9px 11px;border-radius:8px;border-left:3px solid var(--line);
+    background:#0a1424;font-size:12px;animation:slidein .4s ease;
+  }
+  @keyframes slidein{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:translateY(0);}}
+  .alert-item.sev-info{border-left-color:var(--cyan);}
+  .alert-item.sev-watch{border-left-color:var(--amber);}
+  .alert-item.sev-alert{border-left-color:var(--red);}
+  .alert-item .t{font-family:var(--font-mono);color:var(--muted);font-size:10px;flex-shrink:0;width:52px;}
+  .alert-item .m b{font-weight:600;}
+
+  .actions{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .actions li{display:flex;gap:9px;font-size:12px;align-items:flex-start;color:var(--text);}
+  .actions li .chk{
+    width:15px;height:15px;border-radius:4px;border:1px solid var(--line);flex-shrink:0;margin-top:2px;
+    display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--cyan);
+  }
+
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px;}
+  button.simbtn{
+    font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:.3px;
+    background:linear-gradient(180deg, rgba(45,217,200,0.16), rgba(45,217,200,0.05));
+    color:var(--cyan);border:1px solid rgba(45,217,200,0.4);padding:9px 15px;border-radius:8px;
+    cursor:pointer;transition:all .2s ease;
+  }
+  button.simbtn:hover{background:rgba(45,217,200,0.22);}
+  button.simbtn.reset{color:var(--muted);border-color:var(--line);background:transparent;}
+  .footnote{font-size:10.5px;color:var(--muted);margin-top:14px;text-align:center;font-family:var(--font-mono);line-height:1.7;}
+  .disclaimer{
+    font-size:11px;color:var(--muted);border:1px dashed var(--line);border-radius:10px;
+    padding:10px 14px;margin-bottom:16px;line-height:1.6;
+  }
+  .disclaimer b{color:var(--amber);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#2dd9c8" stroke-width="1.6"><path d="M12 2c3 4 6 7 6 11a6 6 0 1 1-12 0c0-4 3-7 6-11z"/></svg>
+      </div>
+      <div>
+        <h1>India Flood &amp; Cyclone Nowcasting</h1>
+        <div class="sub">Live rainfall coupling · heuristic risk scoring · nationwide</div>
+      </div>
+    </div>
+    <div class="headright">
+      <div class="clock"><span id="locLabel">Chennai, Tamil Nadu</span><br><b id="clockTime">--:--:--</b></div>
+      <div class="status-pill st-normal" id="statusPill"><span class="dot"></span><span id="statusText">NORMAL</span></div>
+    </div>
+  </header>
+
+  <div class="disclaimer">
+    <b>Not an official warning system.</b> Rainfall/wind data is live from Open-Meteo; flood and cyclone risk scores are transparent rule-based heuristics, not trained/validated ML or NWP models. For official warnings always follow <a href="https://mausam.imd.gov.in/" target="_blank" rel="noopener">IMD</a>, <a href="https://rsmcnewdelhi.imd.gov.in/" target="_blank" rel="noopener">RSMC New Delhi</a> (cyclones), and your local district administration / NDMA.
+  </div>
+
+  <div class="locbar">
+    <div class="locgroup">
+      <label>Quick select</label>
+      <select id="citySelect"></select>
+    </div>
+    <div class="locgroup searchresults">
+      <label>Search any place in India</label>
+      <div class="searchrow">
+        <input type="text" id="searchInput" placeholder="e.g. Warangal, Siliguri...">
+        <button class="smallbtn" onclick="searchPlace()">Search</button>
+      </div>
+      <div class="searchdrop" id="searchDrop"></div>
+    </div>
+    <div class="locgroup">
+      <label>Drainage / terrain assumption</label>
+      <div class="tierselect" id="tierSelect">
+        <button data-tier="low">Low cap.</button>
+        <button data-tier="med" class="active">Medium</button>
+        <button data-tier="high">High cap.</button>
+      </div>
+    </div>
+    <div class="modetoggle" id="modeToggle">
+      <button data-mode="live" class="active">LIVE DATA</button>
+      <button data-mode="demo">DEMO SIM</button>
+    </div>
+  </div>
+  <div class="fetchstate" id="fetchState">Idle</div>
+
+  <div class="grid" style="margin-top:12px;">
+    <div class="card">
+      <h2>Rainfall — Observed + Nowcast <span class="tag" id="rainTag">NEXT HOURS</span></h2>
+      <div class="desc">Open-Meteo hourly precipitation: past 24h observed, next hours forecast.</div>
+      <div class="rain-readout"><span class="num" id="rainNow">--</span><span class="unit">mm/hr current</span></div>
+      <canvas id="rainChart" width="600" height="130"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--cyan)"></i>Observed</span>
+        <span><i style="background:var(--amber);opacity:.8;border-top:2px dashed var(--amber)"></i>Forecast</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Rainfall ↔ Drainage Coupling <span class="tag">HEURISTIC</span></h2>
+      <div class="desc">Recent rain load vs. assumed local drainage capacity tier.</div>
+      <div class="coupling-body">
+        <div class="flow-col">
+          <div class="flow-label">RAIN<br>LOAD</div>
+          <div class="flow-val arrow-in" id="inflowVal">→ --</div>
+        </div>
+        <div class="tank-wrap">
+          <div class="tank-marks"><div></div><div></div><div></div><div></div></div>
+          <div class="tank-fill" id="tankFill"></div>
+        </div>
+        <div class="flow-col">
+          <div class="flow-label">DRAIN<br>CAPACITY</div>
+          <div class="flow-val arrow-out" id="outflowVal">-- →</div>
+        </div>
+      </div>
+      <div class="coupling-caption">Waterlogging index: <b id="wliVal">--</b> · basin fill <b id="fillPct">--%</b></div>
+    </div>
+
+    <div class="card">
+      <h2>Flood Risk Index <span class="tag">RULE-BASED</span></h2>
+      <div class="desc">Score from live rain rate, 3h/6h accumulation &amp; forecast trend — not a trained model.</div>
+      <div class="ml-row">
+        <div class="risk-ring">
+          <svg width="88" height="88" viewBox="0 0 88 88">
+            <circle cx="44" cy="44" r="38" fill="none" stroke="#0d1a2e" stroke-width="8"/>
+            <circle id="riskArc" cx="44" cy="44" r="38" fill="none" stroke="#2dd9c8" stroke-width="8"
+              stroke-linecap="round" stroke-dasharray="238.7" stroke-dashoffset="238.7"/>
+          </svg>
+          <div class="center"><div class="pct" id="riskPct">--%</div><div class="lbl">RISK</div></div>
+        </div>
+        <div class="ml-meta">
+          Data conf. <b id="confVal">--%</b>
+          <div class="confbar"><i id="confBar" style="width:0%"></i></div>
+          Lead time: <b>1–6 hr</b><br>
+          Last updated: <b id="lastUpd">--</b>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Nearby Area Rainfall Spread <span class="tag" id="zoneTag">6 GRID POINTS · ~15KM</span></h2>
+      <div class="desc">Live rainfall sampled at points around the selected location (model-grid resolution, not ground sensors).</div>
+      <div class="zonemap" id="zoneMap"></div>
+    </div>
+    <div class="card cyc-card">
+      <h2>Cyclone Watch <span class="tag">BAY OF BENGAL &amp; ARABIAN SEA</span></h2>
+      <div class="desc">Best-effort live advisories (GDACS) + seasonal/pressure heuristic. Official track: <a href="https://rsmcnewdelhi.imd.gov.in/" target="_blank" rel="noopener">RSMC New Delhi</a>.</div>
+      <div class="cyc-status">
+        <span class="cyc-badge low" id="cycBadge">LOW WATCH</span>
+        <span class="ml-meta" id="cycMeta" style="font-size:10.5px;">season/pressure heuristic only</span>
+      </div>
+      <div class="cyc-list" id="cycList"><div class="cyc-empty">Checking live advisories…</div></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Spatial Rain Comparison <span class="tag">8 POINTS</span></h2>
+      <div class="desc">Live rain rate at nearby weather-model grid points, for spatial context.</div>
+      <div class="sensor-list" id="sensorList"></div>
+    </div>
+    <div class="card">
+      <h2>Alerts</h2>
+      <div class="desc">Threshold-triggered from live data / demo simulation.</div>
+      <div class="alert-feed" id="alertFeed"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Suggested Precautions</h2>
+      <div class="desc">General guidance based on current risk state — not an operational dispatch system.</div>
+      <ul class="actions" id="actionList"></ul>
+    </div>
+    <div class="card">
+      <h2>Demo Controls</h2>
+      <div class="desc">Switch to DEMO SIM mode (toggle above) to trigger a synthetic rainfall event for presentation purposes.</div>
+      <div class="controls">
+        <button class="simbtn" onclick="triggerEvent('light')">Simulate Light Rain</button>
+        <button class="simbtn" onclick="triggerEvent('heavy')">Simulate Cloudburst</button>
+        <button class="simbtn reset" onclick="resetSim()">Reset to Baseline</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    PROTOTYPE — live rainfall/wind data via Open-Meteo (open-meteo.com), cyclone advisories best-effort via GDACS.<br>
+    Flood/cyclone scores are transparent heuristics for demonstration, not certified forecasts. Always defer to IMD / NDMA / local authorities.
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   LOCATIONS
+   ============================================================ */
+const CITIES = [
+  {n:"Chennai, Tamil Nadu", lat:13.0827, lon:80.2707},
+  {n:"Mumbai, Maharashtra", lat:19.0760, lon:72.8777},
+  {n:"Kolkata, West Bengal", lat:22.5726, lon:88.3639},
+  {n:"Delhi", lat:28.6139, lon:77.2090},
+  {n:"Bengaluru, Karnataka", lat:12.9716, lon:77.5946},
+  {n:"Hyderabad, Telangana", lat:17.3850, lon:78.4867},
+  {n:"Ahmedabad, Gujarat", lat:23.0225, lon:72.5714},
+  {n:"Pune, Maharashtra", lat:18.5204, lon:73.8567},
+  {n:"Surat, Gujarat", lat:21.1702, lon:72.8311},
+  {n:"Visakhapatnam, Andhra Pradesh", lat:17.6868, lon:83.2185},
+  {n:"Bhubaneswar, Odisha", lat:20.2961, lon:85.8245},
+  {n:"Puri, Odisha", lat:19.8135, lon:85.8312},
+  {n:"Kochi, Kerala", lat:9.9312, lon:76.2673},
+  {n:"Thiruvananthapuram, Kerala", lat:8.5241, lon:76.9366},
+  {n:"Guwahati, Assam", lat:26.1445, lon:91.7362},
+  {n:"Patna, Bihar", lat:25.5941, lon:85.1376},
+  {n:"Lucknow, Uttar Pradesh", lat:26.8467, lon:80.9462},
+  {n:"Varanasi, Uttar Pradesh", lat:25.3176, lon:82.9739},
+  {n:"Jaipur, Rajasthan", lat:26.9124, lon:75.7873},
+  {n:"Chandigarh", lat:30.7333, lon:76.7794},
+  {n:"Bhopal, Madhya Pradesh", lat:23.2599, lon:77.4126},
+  {n:"Nagpur, Maharashtra", lat:21.1458, lon:79.0882},
+  {n:"Indore, Madhya Pradesh", lat:22.7196, lon:75.8577},
+  {n:"Mangaluru, Karnataka", lat:12.9141, lon:74.8560},
+  {n:"Panaji, Goa", lat:15.4909, lon:73.8278},
+  {n:"Vijayawada, Andhra Pradesh", lat:16.5062, lon:80.6480},
+  {n:"Cuttack, Odisha", lat:20.4625, lon:85.8828},
+  {n:"Surendranagar, Gujarat", lat:22.7196, lon:71.6379},
+  {n:"Guntur, Andhra Pradesh", lat:16.3067, lon:80.4365},
+  {n:"Kolhapur, Maharashtra", lat:16.7050, lon:74.2433},
+  {n:"Dehradun, Uttarakhand", lat:30.3165, lon:78.0322},
+  {n:"Srinagar, J&K", lat:34.0837, lon:74.7973},
+  {n:"Shillong, Meghalaya", lat:25.5788, lon:91.8933},
+  {n:"Agartala, Tripura", lat:23.8315, lon:91.2868},
+  {n:"Port Blair, A&N Islands", lat:11.6234, lon:92.7265},
+];
+
+let current = { name: CITIES[0].n, lat: CITIES[0].lat, lon: CITIES[0].lon };
+let drainageTier = 'med'; // low | med | high
+let dataMode = 'live'; // live | demo
+
+/* ============================================================
+   UI: city select, search, tier, mode
+   ============================================================ */
+const citySelect = document.getElementById('citySelect');
+CITIES.forEach((c,i)=>{
+  const opt = document.createElement('option');
+  opt.value = i; opt.textContent = c.n;
+  citySelect.appendChild(opt);
+});
+citySelect.addEventListener('change', ()=>{
+  const c = CITIES[citySelect.value];
+  setLocation(c.n, c.lat, c.lon);
+});
+
+async function searchPlace(){
+  const q = document.getElementById('searchInput').value.trim();
+  if(!q) return;
+  const drop = document.getElementById('searchDrop');
+  drop.innerHTML = '<div>Searching…</div>'; drop.classList.add('show');
+  try{
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&country=IN&count=8&language=en&format=json`);
+    const data = await res.json();
+    if(!data.results || !data.results.length){
+      drop.innerHTML = '<div>No matches found in India.</div>';
+      return;
+    }
+    drop.innerHTML = '';
+    data.results.forEach(r=>{
+      const label = [r.name, r.admin1].filter(Boolean).join(', ');
+      const div = document.createElement('div');
+      div.textContent = label;
+      div.onclick = ()=>{ setLocation(label, r.latitude, r.longitude); drop.classList.remove('show'); };
+      drop.appendChild(div);
+    });
+  }catch(e){
+    drop.innerHTML = '<div>Search failed — network/CORS issue. Try quick-select instead.</div>';
+  }
+}
+document.getElementById('searchInput').addEventListener('keydown', e=>{ if(e.key==='Enter') searchPlace(); });
+
+document.getElementById('tierSelect').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  drainageTier = btn.dataset.tier;
+  [...document.getElementById('tierSelect').children].forEach(b=>b.classList.toggle('active', b===btn));
+  if(dataMode==='live') refreshLiveData();
+});
+
+document.getElementById('modeToggle').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  dataMode = btn.dataset.mode;
+  [...document.getElementById('modeToggle').children].forEach(b=>b.classList.toggle('active', b===btn));
+  if(simInterval){ clearInterval(simInterval); simInterval=null; }
+  if(dataMode==='live'){ refreshLiveData(); refreshCyclone(); }
+  else { resetSim(); }
+});
+
+function setLocation(name, lat, lon){
+  current = {name, lat, lon};
+  document.getElementById('locLabel').textContent = name;
+  if(dataMode==='live'){ refreshLiveData(); refreshCyclone(); }
+}
+
+/* ============================================================
+   CLOCK
+   ============================================================ */
+function tickClock(){
+  document.getElementById('clockTime').textContent = new Date().toLocaleTimeString('en-IN',{hour12:false});
+}
+setInterval(tickClock,1000); tickClock();
+
+/* ============================================================
+   STATE (shared render target for both live + demo modes)
+   ============================================================ */
+let state = {
+  rainNow: 0,
+  history: new Array(12).fill(0),
+  forecast: new Array(6).fill(0),
+  inflow: 0, outflow: 180, fillPct: 0,
+  risk: 0, conf: 0,
+  mode: 'normal',
+};
+const zoneOffsets = [ // small lat/lon deltas ~ (dir label, dlat, dlon)
+  {label:'N', dlat: 0.15, dlon: 0}, {label:'NE', dlat:0.11, dlon:0.11},
+  {label:'E', dlat:0, dlon:0.15}, {label:'S', dlat:-0.15, dlon:0},
+  {label:'SW', dlat:-0.11, dlon:-0.11}, {label:'W', dlat:0, dlon:-0.15},
+];
+let zoneLevels = [0,0,0,0,0,0];
+let zoneRain = [0,0,0,0,0,0];
+let sensorPoints = [
+  {label:'Center', dlat:0, dlon:0}, {label:'+15km N', dlat:0.135,dlon:0},
+  {label:'+15km NE', dlat:0.095,dlon:0.095}, {label:'+15km E', dlat:0,dlon:0.135},
+  {label:'+15km SE', dlat:-0.095,dlon:0.095}, {label:'+15km S', dlat:-0.135,dlon:0},
+  {label:'+15km SW', dlat:-0.095,dlon:-0.095}, {label:'+15km W', dlat:0,dlon:-0.135},
+];
+let sensorLevels = sensorPoints.map(()=>0);
+
+const DRAIN_CAPACITY = { low: 8, med: 16, high: 28 }; // mm/hr the tier can "absorb" before backing up
+
+/* ============================================================
+   LIVE DATA: Open-Meteo
+   ============================================================ */
+function setFetchState(msg, cls){
+  const el = document.getElementById('fetchState');
+  el.textContent = msg;
+  el.className = 'fetchstate' + (cls?(' '+cls):'');
+}
+
+async function fetchWeather(lat, lon){
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`+
+    `&hourly=precipitation,precipitation_probability,windspeed_10m,windgusts_10m,pressure_msl`+
+    `&past_days=1&forecast_days=2&timezone=auto`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('weather fetch failed');
+  return res.json();
+}
+
+async function refreshLiveData(){
+  if(dataMode!=='live') return;
+  setFetchState('Fetching live rainfall data…');
+  try{
+    const data = await fetchWeather(current.lat, current.lon);
+    const times = data.hourly.time;
+    const precip = data.hourly.precipitation;
+    const wind = data.hourly.windspeed_10m;
+    const gust = data.hourly.windgusts_10m;
+    const pressure = data.hourly.pressure_msl;
+
+    // find index of "now" (closest past hour)
+    const nowISO = new Date().toISOString().slice(0,13);
+    let nowIdx = times.findIndex(t=>t.slice(0,13)===nowISO);
+    if(nowIdx===-1) nowIdx = Math.floor(times.length/2);
+
+    const histStart = Math.max(0, nowIdx-11);
+    const history = precip.slice(histStart, nowIdx+1);
+    while(history.length<12) history.unshift(0);
+    const forecast = precip.slice(nowIdx+1, nowIdx+7);
+    while(forecast.length<6) forecast.push(forecast.length?forecast[forecast.length-1]:0);
+
+    const rainNow = precip[nowIdx] ?? 0;
+    const accum3h = precip.slice(Math.max(0,nowIdx-2), nowIdx+1).reduce((a,b)=>a+b,0);
+    const accum6h = precip.slice(Math.max(0,nowIdx-5), nowIdx+1).reduce((a,b)=>a+b,0);
+    const forecastSum3h = forecast.slice(0,3).reduce((a,b)=>a+b,0);
+
+    const capacity = DRAIN_CAPACITY[drainageTier];
+    const waterloggingIndex = (accum3h + forecastSum3h) / Math.max(capacity,1);
+    const fillPct = Math.min(100, Math.round(waterloggingIndex*40));
+
+    // risk score: blend of rain intensity, accumulation vs capacity, forecast trend
+    const intensityScore = Math.min(1, rainNow/30);
+    const capacityScore = Math.min(1, waterloggingIndex/2.2);
+    const trendUp = forecastSum3h > accum3h ? 1 : 0.4;
+    const risk = Math.min(97, Math.round((intensityScore*35 + capacityScore*55 + trendUp*10)));
+
+    const conf = 85; // fixed: reflects live-data availability, not model skill
+
+    state = {
+      rainNow: Math.round(rainNow*10)/10,
+      history: history.map(v=>Math.round(v*10)/10),
+      forecast: forecast.map(v=>Math.round(v*10)/10),
+      inflow: Math.round((accum3h+forecastSum3h)*10)/10,
+      outflow: capacity,
+      fillPct, risk, conf,
+      mode: risk>=66?'alert':risk>=35?'watch':'normal',
+    };
+
+    // spatial grid (zones)
+    await refreshSpatial();
+
+    document.getElementById('lastUpd').textContent = new Date().toLocaleTimeString('en-IN',{hour12:false});
+    renderAll();
+    setFetchState('Live · Open-Meteo · updated '+new Date().toLocaleTimeString('en-IN',{hour12:false}), 'ok');
+  }catch(e){
+    setFetchState('Live fetch failed (network/CORS) — showing last known state.', 'err');
+  }
+}
+
+async function refreshSpatial(){
+  try{
+    const zonePromises = zoneOffsets.map(z=>
+      fetchWeather(current.lat+z.dlat, current.lon+z.dlon).catch(()=>null)
+    );
+    const sensorPromises = sensorPoints.map(p=>
+      fetchWeather(current.lat+p.dlat, current.lon+p.dlon).catch(()=>null)
+    );
+    const [zoneResults, sensorResults] = await Promise.all([
+      Promise.all(zonePromises), Promise.all(sensorPromises)
+    ]);
+    const capacity = DRAIN_CAPACITY[drainageTier];
+
+    zoneRain = zoneResults.map(d=>{
+      if(!d) return 0;
+      const times = d.hourly.time;
+      const nowISO = new Date().toISOString().slice(0,13);
+      let idx = times.findIndex(t=>t.slice(0,13)===nowISO);
+      if(idx===-1) idx = Math.floor(times.length/2);
+      return d.hourly.precipitation[idx] ?? 0;
+    });
+    zoneLevels = zoneRain.map(r=>{
+      const ratio = r/Math.max(capacity,1);
+      return ratio>1.4?2:ratio>0.7?1:0;
+    });
+
+    sensorLevels = sensorResults.map(d=>{
+      if(!d) return 0;
+      const times = d.hourly.time;
+      const nowISO = new Date().toISOString().slice(0,13);
+      let idx = times.findIndex(t=>t.slice(0,13)===nowISO);
+      if(idx===-1) idx = Math.floor(times.length/2);
+      return d.hourly.precipitation[idx] ?? 0;
+    });
+  }catch(e){ /* leave previous spatial values on failure */ }
+}
+
+/* ============================================================
+   CYCLONE WATCH: GDACS best-effort + seasonal/pressure heuristic
+   ============================================================ */
+function haversineKm(lat1,lon1,lat2,lon2){
+  const R=6371, toRad=d=>d*Math.PI/180;
+  const dLat=toRad(lat2-lat1), dLon=toRad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function cycloneSeasonFactor(){
+  const m = new Date().getMonth()+1; // 1-12
+  // Bay of Bengal / Arabian Sea primary seasons: Apr-Jun, Oct-Dec
+  if((m>=10&&m<=12) || (m>=4&&m<=6)) return 1;
+  if(m===9 || m===7) return 0.5;
+  return 0.15;
+}
+
+async function refreshCyclone(){
+  const listEl = document.getElementById('cycList');
+  const badgeEl = document.getElementById('cycBadge');
+  const metaEl = document.getElementById('cycMeta');
+  listEl.innerHTML = '<div class="cyc-empty">Checking live advisories…</div>';
+
+  let liveEvents = [];
+  let liveOk = false;
+  try{
+    const res = await fetch('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC');
+    if(res.ok){
+      const data = await res.json();
+      const feats = data.features || [];
+      liveEvents = feats.filter(f=>{
+        const lat = f.geometry?.coordinates?.[1], lon = f.geometry?.coordinates?.[0];
+        return lat!=null && lon!=null && lat>-5 && lat<30 && lon>40 && lon<100; // Indian Ocean box
+      }).map(f=>({
+        name: f.properties?.eventname || f.properties?.name || 'Unnamed system',
+        severity: f.properties?.severitydata?.severitytext || f.properties?.alertlevel || 'unknown',
+        lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+      }));
+      liveOk = true;
+    }
+  }catch(e){ liveOk = false; }
+
+  // heuristic pressure signal from current location's live hourly data (if available)
+  let pressureSignal = 0;
+  try{
+    const data = await fetchWeather(current.lat, current.lon);
+    const p = data.hourly.pressure_msl;
+    const times = data.hourly.time;
+    const nowISO = new Date().toISOString().slice(0,13);
+    let idx = times.findIndex(t=>t.slice(0,13)===nowISO);
+    if(idx===-1) idx = Math.floor(times.length/2);
+    const localMin = Math.min(...p.slice(Math.max(0,idx-12), idx+1));
+    pressureSignal = localMin < 1000 ? Math.min(1,(1005-localMin)/20) : 0;
+  }catch(e){ /* ignore */ }
+
+  const seasonFactor = cycloneSeasonFactor();
+  let heuristicIdx = Math.round((seasonFactor*0.6 + pressureSignal*0.4) * 100);
+  if(liveEvents.length) heuristicIdx = Math.max(heuristicIdx, 55);
+
+  if(heuristicIdx>=55){ badgeEl.className='cyc-badge high'; badgeEl.textContent='ELEVATED WATCH'; }
+  else if(heuristicIdx>=28){ badgeEl.className='cyc-badge mid'; badgeEl.textContent='MODERATE WATCH'; }
+  else { badgeEl.className='cyc-badge low'; badgeEl.textContent='LOW WATCH'; }
+  metaEl.textContent = `season+pressure heuristic index: ${heuristicIdx}/100`;
+
+  if(liveEvents.length){
+    listEl.innerHTML = liveEvents.map(ev=>{
+      const dist = Math.round(haversineKm(current.lat, current.lon, ev.lat, ev.lon));
+      return `<div class="cyc-item"><b>${ev.name}</b> — severity: ${ev.severity}<br>~${dist} km from ${current.name.split(',')[0]}</div>`;
+    }).join('');
+  } else if(liveOk){
+    listEl.innerHTML = '<div class="cyc-empty">No active tropical cyclone events reported in GDACS feed right now.</div>';
+  } else {
+    listEl.innerHTML = '<div class="cyc-empty">Live advisory feed unavailable (network/CORS). Check <a href="https://rsmcnewdelhi.imd.gov.in/" target="_blank" rel="noopener">RSMC New Delhi</a> directly.</div>';
+  }
+}
+
+/* ============================================================
+   RENDERING (shared by live + demo)
+   ============================================================ */
+function renderStatus(){
+  const pill = document.getElementById('statusPill');
+  const txt = document.getElementById('statusText');
+  pill.className = 'status-pill';
+  if(state.mode==='alert'){ pill.classList.add('st-alert'); txt.textContent='FLOOD ALERT'; }
+  else if(state.mode==='watch'){ pill.classList.add('st-watch'); txt.textContent='WATCH'; }
+  else { pill.classList.add('st-normal'); txt.textContent='NORMAL'; }
+}
+
+function renderTank(){
+  const fill = document.getElementById('tankFill');
+  fill.style.height = Math.min(state.fillPct,100)+'%';
+  fill.className='tank-fill';
+  if(state.mode==='alert') fill.classList.add('alert');
+  else if(state.mode==='watch') fill.classList.add('watch');
+  document.getElementById('inflowVal').textContent = '→ '+state.inflow+'mm';
+  document.getElementById('outflowVal').textContent = state.outflow+'mm/hr →';
+  document.getElementById('fillPct').textContent = Math.min(state.fillPct,100)+'%';
+  document.getElementById('wliVal').textContent = (state.inflow/Math.max(state.outflow,1)).toFixed(2);
+}
+
+function renderRisk(){
+  document.getElementById('riskPct').textContent = state.risk+'%';
+  document.getElementById('confVal').textContent = state.conf+'%';
+  document.getElementById('confBar').style.width = state.conf+'%';
+  const circumference = 238.7;
+  const offset = circumference - (state.risk/100)*circumference;
+  const arc = document.getElementById('riskArc');
+  arc.style.strokeDashoffset = offset;
+  arc.setAttribute('stroke', state.risk>66?'#ff5d5d':state.risk>35?'#f5b942':'#2dd9c8');
+  document.getElementById('rainNow').textContent = state.rainNow;
+}
+
+function renderZones(){
+  const map = document.getElementById('zoneMap');
+  map.innerHTML='';
+  zoneOffsets.forEach((z,i)=>{
+    const lvl = zoneLevels[i]||0;
+    const cls = lvl===2?'zn-alert':lvl===1?'zn-watch':'zn-normal';
+    const label = lvl===2?'High':lvl===1?'Watch':'Normal';
+    const div = document.createElement('div');
+    div.className = 'zone '+cls;
+    div.innerHTML = `<div class="zname">${z.label}</div><div class="zlevel">${label}</div><div class="zrain">${(zoneRain[i]||0).toFixed(1)}mm/hr</div><div class="zdot"></div>`;
+    map.appendChild(div);
+  });
+}
+
+function renderSensors(){
+  const list = document.getElementById('sensorList');
+  list.innerHTML='';
+  sensorPoints.forEach((s,i)=>{
+    const rain = sensorLevels[i]||0;
+    const val = Math.min(100, Math.round(rain*6));
+    const color = val>75?'var(--red)':val>50?'var(--amber)':'var(--cyan)';
+    const row = document.createElement('div');
+    row.className='sensor-row';
+    row.innerHTML = `<div class="sname">${s.label}</div><div class="sbar"><i style="width:${val}%;background:${color}"></i></div><div class="sval">${rain.toFixed(1)}mm/hr</div>`;
+    list.appendChild(row);
+  });
+}
+
+function pushAlert(sev, msg){
+  const feed = document.getElementById('alertFeed');
+  const time = new Date().toLocaleTimeString('en-IN',{hour12:false,hour:'2-digit',minute:'2-digit'});
+  const item = document.createElement('div');
+  item.className = 'alert-item sev-'+sev;
+  item.innerHTML = `<div class="t">${time}</div><div class="m">${msg}</div>`;
+  feed.prepend(item);
+  while(feed.children.length>8) feed.removeChild(feed.lastChild);
+}
+
+function renderActions(){
+  const list = document.getElementById('actionList');
+  let items = [];
+  if(state.mode==='alert'){
+    items = [
+      'Avoid low-lying roads and underpasses in this area',
+      'Move vehicles/valuables to higher ground if near a drain or river',
+      'Keep emergency numbers and a charged phone ready',
+      'Check official IMD/local authority bulletins before travel'
+    ];
+  } else if(state.mode==='watch'){
+    items = [
+      'Monitor conditions over the next few hours',
+      'Avoid unnecessary travel through known waterlogging spots',
+      'Keep an eye on official rainfall/flood bulletins'
+    ];
+  } else {
+    items = [
+      'No unusual risk detected right now',
+      'Routine monitoring continues automatically',
+      'Data refreshes periodically in Live mode'
+    ];
+  }
+  list.innerHTML = items.map(t=>`<li><span class="chk">✓</span><span>${t}</span></li>`).join('');
+}
+
+function drawChart(){
+  const canvas = document.getElementById('rainChart');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+
+  const all = state.history.concat(state.forecast);
+  const max = Math.max(...all, 20) * 1.15;
+  const n = state.history.length;
+  const totalN = all.length;
+  const stepX = w/(totalN-1);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for(let i=1;i<4;i++){
+    const y = h - (h*i/4);
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+  }
+
+  ctx.beginPath();
+  state.history.forEach((v,i)=>{
+    const x = i*stepX, y = h - (v/max)*h;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle = '#2dd9c8'; ctx.lineWidth = 2.2; ctx.stroke();
+
+  const grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,'rgba(45,217,200,0.28)');
+  grad.addColorStop(1,'rgba(45,217,200,0.0)');
+  ctx.lineTo((n-1)*stepX,h); ctx.lineTo(0,h); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  ctx.beginPath();
+  ctx.setLineDash([5,4]);
+  for(let i=n-1;i<totalN;i++){
+    const x = i*stepX, y = h - (all[i]/max)*h;
+    if(i===n-1) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle = '#f5b942'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.setLineDash([]);
+
+  const nowX = (n-1)*stepX;
+  ctx.beginPath(); ctx.arc(nowX, h-(state.history[n-1]/max)*h, 3.5,0,7); ctx.fillStyle='#2dd9c8'; ctx.fill();
+}
+
+function renderAll(){
+  renderStatus(); renderTank(); renderRisk(); renderZones(); renderSensors(); renderActions(); drawChart();
+}
+renderAll();
+
+/* ============================================================
+   DEMO SIMULATION MODE (kept from original prototype)
+   ============================================================ */
+let simInterval = null;
+
+function triggerEvent(kind){
+  if(dataMode!=='demo'){
+    // auto-switch to demo mode if user hits a demo control
+    dataMode='demo';
+    [...document.getElementById('modeToggle').children].forEach(b=>b.classList.toggle('active', b.dataset.mode==='demo'));
+    resetSim();
+  }
+  if(simInterval) clearInterval(simInterval);
+  pushAlert('info', kind==='heavy' ? 'DEMO: Cloudburst scenario initiated — synthetic data.' : 'DEMO: Light rain scenario initiated — synthetic data.');
+  let ticks = 0;
+  const maxTicks = 14;
+  const targetRain = kind==='heavy' ? 62 : 26;
+  const startRain = state.rainNow;
+
+  simInterval = setInterval(()=>{
+    ticks++;
+    const progress = ticks/maxTicks;
+    state.rainNow = Math.round(startRain + (targetRain-startRain)*progress + (Math.random()*2-1));
+    state.history.push(state.rainNow); state.history.shift();
+    state.forecast = state.forecast.map((v,i)=> Math.max(2, Math.round(state.rainNow*(1+ (i*0.06)) + (Math.random()*3-1.5))));
+
+    const capacity = DRAIN_CAPACITY[drainageTier];
+    state.inflow = Math.round(state.rainNow*0.9 + Math.random()*4);
+    state.outflow = capacity;
+    const ratio = state.inflow/Math.max(capacity,1);
+    state.fillPct = Math.min(100, Math.round(state.fillPct*0.55 + (ratio*22)));
+
+    state.risk = Math.min(96, Math.round(state.fillPct*0.85 + state.rainNow*0.3));
+    state.conf = Math.min(97, 88 + Math.round(Math.random()*8));
+
+    sensorLevels = sensorLevels.map(v=> Math.max(0, state.rainNow/6 + (Math.random()*2-1)));
+    zoneRain = zoneRain.map(()=> Math.max(0, state.rainNow*(0.7+Math.random()*0.6)));
+
+    let newMode = 'normal';
+    if(state.risk>=66) newMode='alert'; else if(state.risk>=38) newMode='watch';
+    if(newMode!==state.mode){
+      state.mode = newMode;
+      if(newMode==='watch') pushAlert('watch', 'DEMO: Basin fill trending up — <b>WATCH</b> level.');
+      if(newMode==='alert') pushAlert('alert', 'DEMO: <b>FLOOD ALERT</b> — predicted waterlogging in 45–60 min.');
+      if(newMode==='normal') pushAlert('info', 'DEMO: Conditions stabilized — status NORMAL.');
+    }
+
+    zoneLevels = zoneLevels.map((z,i)=>{
+      const bias = [0,0.15,0.3,0.5,0.45,0.2][i];
+      const score = state.risk/100 + bias + (Math.random()*0.1-0.05);
+      return score>0.72?2:score>0.42?1:0;
+    });
+
+    document.getElementById('lastUpd').textContent = 'demo · just now';
+    renderAll();
+
+    if(ticks>=maxTicks){
+      clearInterval(simInterval); simInterval=null;
+      if(state.mode==='alert') pushAlert('alert','DEMO: Sustained high risk — advisory remains active.');
+    }
+  }, 550);
+}
+
+function resetSim(){
+  if(simInterval) clearInterval(simInterval);
+  state = { rainNow:14, history:[8,10,9,12,11,14,13,15,14,16,15,14], forecast:[15,16,15,17,16,15],
+            inflow:20, outflow:DRAIN_CAPACITY[drainageTier], fillPct:22, risk:24, conf:91, mode:'normal' };
+  zoneLevels = [0,0,0,0,0,0];
+  zoneRain = [3,4,2,5,3,2];
+  sensorLevels = sensorPoints.map(()=> 2+Math.random()*3);
+  document.getElementById('alertFeed').innerHTML='';
+  pushAlert('info','DEMO SIM mode — synthetic baseline data (not live).');
+  document.getElementById('lastUpd').textContent = 'demo baseline';
+  renderAll();
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+pushAlert('info','Nowcasting engine online — fetching live data for '+current.name+'…');
+setFetchState('Loading…');
+refreshLiveData();
+refreshCyclone();
+setInterval(()=>{ if(dataMode==='live'){ refreshLiveData(); refreshCyclone(); } }, 10*60*1000); // refresh every 10 min
+</script>
+</body>
+</html>
